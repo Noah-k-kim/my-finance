@@ -16,7 +16,7 @@ let cats=[...new Set([...F.CATS,...x.tx.filter(t=>t.type==='expense').map(t=>t.c
 out+=section('월 수입 및 고정비',`<div class="sectionlabel">기본급 입금 현황</div><div class="submoney">${M(x.actualIncome)} <small>/ ${M(x.income)}</small></div>${bar(x.actualIncome,x.income)}<div class="row"><small>입금 ${x.income?Math.round(x.actualIncome/x.income*100):0}%</small><small>입금 예정 ${M(Math.max(0,x.income-x.actualIncome))}</small></div>`+line('추가 수입 (주간 예산)',M(x.bonus),'good')+line('별도 비상금 급여',M(x.extra))+line('총 실제 입금액',M(x.actualTotal))+line('고정비 예산 (주거비 포함)',M(x.fixedBudget))+line('고정비 실제 결제',M(x.fixed))+line('고정비 예산 잔여',M(x.fixedBudget-x.fixed),moneyClass(x.fixedBudget-x.fixed))+line('보험 적립 예산',M(x.reserve))+line('기본 수입에서 상환·저축 배정 가능 (예상)',M(x.planned),moneyClass(x.planned))+line('완료 주차 절약분 (추가 저축 배정)',M(x.saved),'good')+line('예상 상환·저축 배정 + 절약분',M(x.planned+x.saved),moneyClass(x.planned+x.saved))+'<p class="muted">예산상 배정이며 실제 계좌 잔액은 아닙니다. 별도 비상금 급여는 기본 예산에 포함하지 않습니다.</p>');out+=recurringSection();return out}
 function recurringSection(){
   const rows=F.recurringRows(state,selected),skipped=(state.recurring||[]).filter(r=>r.start<=selected&&(!r.end||selected<=r.end)&&(r.skipped||[]).includes(selected));
-  const body=rows.map(r=>`<div class="rec-row"><div class="row"><b>${esc(r.name)}</b><b>${M(r.amount)}</b></div><div class="row"><small>${r.due.slice(5)} 예정 · ${esc(r.method)} · ${r.covered?'기존 예산 포함':'추가 고정비 예산'}</small><b class="${r.paidCount?'good':'muted'}">${r.paidCount?'결제 '+M(r.paid):'미결제'}</b></div><div class="rec-actions"><button data-rulepay="${esc(r.id)}">${r.paidCount?'결제 기록 보기':'결제 기록'}</button><button data-ruleedit="${esc(r.id)}">수정</button>${r.paidCount?'':`<button data-ruleskip="${esc(r.id)}">이번 달 건너뛰기</button>`}<button class="danger" data-rulestop="${esc(r.id)}">반복 중단</button></div></div>`).join('');
+  const body=rows.map(r=>`<div class="rec-row"><div class="row"><b>${esc(r.name)}</b><b>${F.variableRule(r)?(r.paidCount?M(r.paid):"금액 미정"):M(r.amount)}</b></div><div class="row"><small>${r.due.slice(5)} 예정 · ${esc(r.method)} · ${F.variableRule(r)?'매월 변동 금액':r.covered?'기존 예산 포함':'추가 고정비 예산'}</small><b class="${r.paidCount?'good':'muted'}">${r.paidCount?'결제 '+M(r.paid):'미결제'}</b></div><div class="rec-actions"><button data-rulepay="${esc(r.id)}">${r.paidCount?'결제 기록 보기':'결제 기록'}</button><button data-ruleedit="${esc(r.id)}">수정</button>${r.paidCount?'':`<button data-ruleskip="${esc(r.id)}">이번 달 건너뛰기</button>`}<button class="danger" data-rulestop="${esc(r.id)}">반복 중단</button></div></div>`).join('');
   return section('매월 반복 고정지출',body+skipped.map(r=>`<div class="row line"><span>${esc(r.name)} · 이번 달 건너뜀</span><button data-ruleunskip="${esc(r.id)}">복원</button></div>`).join('')+(rows.length||skipped.length?'':'<p class="muted">반복 설정된 고정지출이 없습니다. 고정지출 등록 시 매월 반복을 선택하세요.</p>')+'<button class="primary rec-add" id="addRule">＋ 반복 예정 항목 추가</button><p class="muted">미결제 예정 항목은 실제 지출이나 카드 잔액에 포함하지 않습니다. 반복 중단해도 기존 결제 기록은 남습니다.</p>');
 }
 function ledger(){let x=F.monthly(state,selected),tx=x.tx.slice().sort((a,b)=>b.date.localeCompare(a.date));return recurringSection()+section('전체 기록 · '+tx.length+'건',`<div class="grid">${metric('변동 지출',M(x.variable))}${metric('고정지출 실제',M(x.fixed))}</div><div class="spacer"></div>${tx.length?tx.map(txHTML).join(''):'<p class="muted">아직 기록이 없습니다. ＋ 기록으로 추가하세요.</p>'}<p class="muted">내역을 누르면 수정 또는 삭제할 수 있습니다.</p>`)}
@@ -27,7 +27,7 @@ const fields=[['monthly','기본 월 변동 생활비'],['housing','주거비 �
 const numField=(k,l,val,step='.01',min='0')=>`<label>${esc(l)}<input name="${k}" type="number" inputmode="decimal" step="${step}" ${min!==null?'min="'+min+'"':''} value="${val??''}"></label>`;const dateField=(k,l,v,type='date')=>`<label>${esc(l)}<input name="${k}" type="${type}" value="${esc(v)}"></label>`;
 function settings(){let c=state.settings;return recurringSection()+section('조회 월 예산 변경',`<form id="monthForm">${numField('monthly','이달 변동 생활비 (USD)',F.config(state,selected).monthly/100)}<button class="primary" type="submit">${esc(selected)} 예산 저장</button></form>`)+section('기본 설정',`<form id="settingsForm"><h3>기본 예산 · 급여</h3>${fields.slice(0,11).map(([k,l])=>numField(k,l,c[k]/100)).join('')}<h3>자동차 보험</h3>${fields.slice(11,15).map(([k,l])=>numField(k,l,c[k]/100)).join('')}${dateField('insuranceFirst','적립 시작 월',c.insuranceFirst,'month')}${dateField('insuranceDue','첫 갱신 납부 월',c.insuranceDue,'month')}<h3>학자금</h3>${numField('loanKRW','관리 시작 시점 원화 원금 (KRW)',c.loanKRW,'1')}${numField('rate','WireBarley 실제 환율 (KRW/USD)',c.rate,'0.01')}${dateField('rateDate','환율 확인일',c.rateDate)}${numField('loanLimit','1회 송금 한도 (USD)',c.loanLimit/100)}<h3>차량 및 주택 목표</h3>${fields.slice(16).map(([k,l])=>numField(k,l,c[k]/100)).join('')}${dateField('carPurchased','실제 차량 구매일 (미구매는 비워 둠)',c.carPurchased)}${dateField('goalAsOf','목표 현금 초기 기준일',c.goalAsOf)}<h3>실제 잔액 시작값</h3>${dateField('openingDate','잔액 기준일 (이 날 기록부터 반영)',c.openingDate)}${numField('openingCash','기준일 시작 통장·현금 (USD, 미확인은 빈칸)',c.openingCash===null?'':c.openingCash/100,'.01',null)}${numField('openingCard','기준일 시작 미상환 카드 (USD, 미확인은 빈칸)',c.openingCard===null?'':c.openingCard/100,'.01',null)}<button type="submit" class="primary">기본 설정 저장</button></form>`)+section('데이터 및 백업',`<p class="muted">기기에만 저장합니다. 백업에는 개인 재정정보가 들어 있으니 공개 저장소에 업로드하지 마세요.</p><div class="actions"><button id="export">JSON 백업</button><button id="csv">CSV 내보내기</button></div><div class="actions"><button id="restore">JSON 복원</button><button id="persist">저장소 보존 요청</button></div><div class="actions"><button id="reset" class="danger">모든 데이터 삭제</button></div><p class="warn">기기 간 동기화 없음. 웹앱을 삭제하거나 브라우저 데이터가 지워지면 복원이 필요합니다. 백업은 Files/iCloud Drive 등 개인 공간에 보관하세요.</p>`)}
 function render(){ $('month').value=selected;document.querySelectorAll('nav button').forEach(b=>b.classList.toggle('active',b.dataset.tab===tab));$('view').innerHTML=({home,ledger,cash,goals,settings}[tab])(); }
-function options(type,value){let a=type==='fixed'?F.FIX:type==='bonus'?F.BONUS_CATS:F.CATS;return a.map(v=>`<option ${v===value?'selected':''}>${esc(v)}</option>`).join('')}
+function options(type,value){let a=type==='fixed'?F.FIX:type==='bonus'?F.BONUS_CATS:F.CATS;if(value&&!a.includes(value))a=[...a,value];return a.map(v=>`<option ${v===value?'selected':''}>${esc(v)}</option>`).join('')}
 function typeChanged(category){
   let type=$('type').value,form=$('entryForm');
   $('categoryField').hidden=!['expense','fixed','bonus'].includes(type);
@@ -38,7 +38,18 @@ function typeChanged(category){
   if(type==='fixed'&&!editing&&!entryRule){form.elements.repeat.checked=true;setCovered();}
   refreshPreview();
 }
-function setCovered(){let f=$('entryForm');f.elements.covered.checked=f.elements.category.value!=='기타 고정비';}
+function syncMode(f,byCategory=false){
+  if(byCategory)f.elements.mode.value=F.variableRule({category:f.elements.category.value})?'variable':'fixed';
+  const variable=f.elements.mode.value==='variable';
+  f.querySelector('.variableNote').hidden=!variable;
+  f.elements.covered.closest('label').hidden=variable;
+  if(f.id==='ruleForm'){
+    f.elements.amount.disabled=variable;
+    f.elements.amount.closest('label').hidden=variable;
+  }
+}
+for(const f of [$('entryForm'),$('ruleForm')])f.elements.mode.onchange=()=>syncMode(f);
+function setCovered(){let f=$('entryForm');syncMode(f,true);f.elements.covered.checked=f.elements.category.value!=='기타 고정비';}
 function refreshPreview(){
   let f=$('entryForm'),type=f.elements.type.value,source=f.elements.paySource.value,amount=F.cents(f.elements.amount.value);
   $('repeatOptions').hidden=!f.elements.repeat.checked;
@@ -56,21 +67,21 @@ function openEntry(t,rule){
   f.elements.type.value=t?.type||(rule?'fixed':'expense');
   f.elements.paySource.value=t?.paySource|| (t?.type==='income'?'legacy':'A');
   typeChanged(t?.category||rule?.category);f.elements.method.value=t?.method||rule?.method||'Credit';
-  f.elements.amount.value=t?t.amount/100:rule?rule.amount/100:'';f.elements.name.value=t?.name||rule?.name||'';f.elements.won.value=t?.won??'';
+  f.elements.amount.value=t?t.amount/100:rule&&!F.variableRule(rule)?rule.amount/100:'';f.elements.name.value=t?.name||rule?.name||'';f.elements.won.value=t?.won??'';
   f.elements.repeat.checked=!t&&!rule&&f.elements.type.value==='fixed';
-  f.elements.covered.checked=f.elements.category.value!=='기타 고정비';refreshPreview();$('entry').showModal();
+  f.elements.covered.checked=f.elements.category.value!=='기타 고정비';syncMode(f,true);refreshPreview();$('entry').showModal();
 }
 function openRule(r){
   ruleEditing=r?.id||null;let f=$('ruleForm');f.reset();$('ruleTitle').textContent=r?'반복 항목 수정':'반복 예정 항목 추가';
-  f.elements.category.innerHTML=options('fixed',r?.category||'기타 고정비');f.elements.name.value=r?.name||'';f.elements.amount.value=r?r.amount/100:'';
-  f.elements.day.value=r?.day||1;f.elements.start.value=r?.start||selected;f.elements.method.value=r?.method||'Credit';f.elements.covered.checked=r?.covered??false;$('ruleDialog').showModal();
+  f.elements.category.innerHTML=options('fixed',r?.category||'기타 고정비');f.elements.name.value=r?.name||'';f.elements.amount.value=r?.amount?r.amount/100:'';
+  f.elements.day.value=r?.day||1;f.elements.start.value=r?.start||selected;f.elements.method.value=r?.method||'Credit';f.elements.covered.checked=r?.covered??false;f.elements.mode.value=r&&F.variableRule(r)?'variable':'fixed';syncMode(f);$('ruleDialog').showModal();
 }
 function download(name,data,mime){let url=URL.createObjectURL(new Blob([data],{type:mime})),a=document.createElement('a');a.href=url;a.download=name;document.body.append(a);a.click();setTimeout(()=>{a.remove();URL.revokeObjectURL(url)},1000)}
 function csvCell(v){let a=String(v??'');if(/^[=+\-@\t\r]/.test(a))a="'"+a;return '"'+a.replace(/"/g,'""')+'"'}
 $('add').onclick=()=>openEntry();$('prev').onclick=()=>{selected=F.shift(selected,-1);render()};$('next').onclick=()=>{selected=F.shift(selected,1);render()};$('month').onchange=e=>{if(e.target.value){selected=e.target.value;render()}};$('nav').onclick=e=>{let b=e.target.closest('[data-tab]');if(b){tab=b.dataset.tab;render();window.scrollTo(0,0)}};$('type').onchange=()=>typeChanged();document.querySelectorAll('[data-close]').forEach(b=>b.onclick=()=>$(b.dataset.close).close());
 $('entryForm').addEventListener('input',refreshPreview);
 $('entryForm').elements.category.addEventListener('change',()=>{if($('type').value==='fixed'&&!entryRule)setCovered();});
-$('ruleForm').elements.category.addEventListener('change',e=>{$('ruleForm').elements.covered.checked=e.target.value!=='기타 고정비';});
+$('ruleForm').elements.category.addEventListener('change',e=>{syncMode($('ruleForm'),true);$('ruleForm').elements.covered.checked=e.target.value!=='기타 고정비';});
 $('entryForm').onsubmit=async e=>{
   e.preventDefault();let fd=new FormData(e.target),type=fd.get('type'),old=state.transactions.find(x=>x.id===editing);
   let t={id:editing||uid(),date:fd.get('date'),name:fd.get('name').trim(),type,amount:F.cents(fd.get('amount')),category:['expense','fixed','bonus'].includes(type)?fd.get('category'):'',method:['expense','fixed','insurance'].includes(type)?fd.get('method'):'Cash'};
@@ -88,15 +99,16 @@ $('entryForm').onsubmit=async e=>{
     else if(fd.get('repeat')){
       let duplicate=n.recurring.find(r=>r.name.trim().toLowerCase()===t.name.toLowerCase()&&r.start<=t.date.slice(0,7)&&(!r.end||r.end>=t.date.slice(0,7)));
       if(duplicate){if(!confirm('같은 이름의 반복 항목이 있습니다. 이 항목에 결제 기록을 연결할까요?'))return;t.recurringId=duplicate.id;}
-      else {let r={id:uid(),name:t.name,amount:t.amount,category:t.category,method:t.method,day:Number(t.date.slice(8)),start:t.date.slice(0,7),end:'',covered:!!fd.get('covered'),skipped:[]};n.recurring.push(r);t.recurringId=r.id;}
+      else {let r={id:uid(),name:t.name,variable:fd.get('mode')==='variable',amount:fd.get('mode')==='variable'?0:t.amount,category:t.category,method:t.method,day:Number(t.date.slice(8)),start:t.date.slice(0,7),end:'',covered:!!fd.get('covered'),skipped:[]};n.recurring.push(r);t.recurringId=r.id;}
     }
   }
   n.transactions=n.transactions.filter(x=>x.id!==t.id);n.transactions.push(t);selected=t.date.slice(0,7);if(await commit(n))$('entry').close();
 };
 $('ruleForm').onsubmit=async e=>{
   e.preventDefault();let fd=new FormData(e.target),n=clone(),prior=n.recurring.find(r=>r.id===ruleEditing);
-  let r={id:prior?.id||uid(),name:fd.get('name').trim(),amount:F.cents(fd.get('amount')),category:fd.get('category'),method:fd.get('method'),day:Number(fd.get('day')),start:fd.get('start'),end:prior?.end||'',covered:!!fd.get('covered'),skipped:prior?.skipped||[]};
-  if(!r.name||!r.start||r.amount<=0||r.end&&r.end<r.start)return alert('반복 항목의 금액, 이름, 시작 월을 확인하세요.');
+  const variable=fd.get('mode')==='variable';
+  let r={id:prior?.id||uid(),name:fd.get('name').trim(),variable,amount:variable?(prior?.amount||0):F.cents(fd.get('amount')),category:fd.get('category'),method:fd.get('method'),day:Number(fd.get('day')),start:fd.get('start'),end:prior?.end||'',covered:!!fd.get('covered'),skipped:prior?.skipped||[]};
+  if(!r.name||!r.start||(!variable&&r.amount<=0)||r.end&&r.end<r.start)return alert('반복 항목의 금액, 이름, 시작 월을 확인하세요.');
   n.recurring=n.recurring.filter(x=>x.id!==r.id);n.recurring.push(r);if(await commit(n))$('ruleDialog').close();
 };
 $('deleteEntry').onclick=async()=>{if(editing&&confirm('이 기록을 삭제할까요?')){let n=clone();n.transactions=n.transactions.filter(t=>t.id!==editing);if(await commit(n,'삭제 완료'))$('entry').close()}};
