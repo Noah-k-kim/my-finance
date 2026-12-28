@@ -12,3 +12,10 @@
 .hero .line{border-color:#ffffff28}
 .hero .good{color:#bcebc3}
 .hero .money{font-size:clamp(26px,8vw,36px)}
+/* Keep native date controls inside the entry dialog on small screens. */
+#entryForm .pair > label { min-width: 0; }
+#entryForm .pair input { min-width: 0; max-width: 100%; height: 46px; }
+@media (max-width: 520px) {
+  #entryForm .pair { grid-template-columns: minmax(0, 1fr); gap: 12px; margin: 12px 0; }
+  #entryForm .pair > label { margin: 0; }
+}
