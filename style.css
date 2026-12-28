@@ -25,3 +25,29 @@
 }
 .subscriptions {margin:12px 0;padding:12px;border:1px solid var(--line);border-radius:14px}
 .subscriptions > summary {font-weight:700;font-size:15px}
+
+nav button{min-width:0;white-space:nowrap;padding-inline:1px}
+.reportHero .row{flex-wrap:wrap}
+.reportHero .money{margin:6px 0 10px}
+.reportHero .bad{color:#ffc1b9}
+.reportDetail summary{font-weight:700}
+.reportDetail .row span{overflow-wrap:anywhere;min-width:0}
+.reportDetail .row b{flex-shrink:0}
+.menuItem{display:flex;align-items:center;justify-content:space-between;width:100%;border:none;border-bottom:1px solid var(--line);border-radius:0;padding:11px 2px;font-weight:600;text-align:left;background:transparent}
+.menuItem:last-child{border:0}
+.menuItem span{color:var(--accent);font-size:22px;line-height:1}
+#panel input{min-width:0;max-width:100%}
+#panel .actions{flex-wrap:wrap}
+
+.reminder{background:var(--track);border:0;width:100%;color:var(--accent);font-size:13px;margin:0 0 12px}
+#matches{max-height:48dvh;overflow:auto;margin-top:10px}
+#filterType{margin-top:8px}
+#view>button[data-tool],#toolsDialog form>button{margin-bottom:10px}
+#toolsDialog .row{align-items:center}
+#toolsDialog input{min-width:0;max-width:100%}
+.row.line>span{overflow-wrap:anywhere}
+.row.line>b{overflow-wrap:anywhere;min-width:0}
+.card>h3{margin-top:12px}
+.card details{padding-block:4px}
+.card>.muted{margin-block:8px}
+#view>button[data-tool=annual]{width:100%;border-color:var(--accent);color:var(--accent)}
