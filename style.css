@@ -12,10 +12,16 @@
 .hero .line{border-color:#ffffff28}
 .hero .good{color:#bcebc3}
 .hero .money{font-size:clamp(26px,8vw,36px)}
-/* Keep native date controls inside the entry dialog on small screens. */
-#entryForm .pair > label { min-width: 0; }
-#entryForm .pair input { min-width: 0; max-width: 100%; height: 46px; }
-@media (max-width: 520px) {
-  #entryForm .pair { grid-template-columns: minmax(0, 1fr); gap: 12px; margin: 12px 0; }
-  #entryForm .pair > label { margin: 0; }
+/* Keep the native date picker inside its own track on iOS. */
+#entryForm .pair {grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);gap:10px}
+#entryForm .pair > label {min-width:0}
+#entryForm .pair input {min-width:0;max-width:100%;height:46px;padding-inline:8px;overflow:hidden}
+#entryForm input[type=date] {-webkit-appearance:none;appearance:none;text-align:center}
+#entryForm input[type=date]::-webkit-date-and-time-value {min-width:0;margin:0;text-align:center}
+@media(max-width:365px){
+  #entry {padding-inline:12px}
+  #entryForm .pair {gap:8px;grid-template-columns:minmax(0,1.2fr) minmax(0,1fr)}
+  #entryForm .pair input {padding-inline:4px}
 }
+.subscriptions {margin:12px 0;padding:12px;border:1px solid var(--line);border-radius:14px}
+.subscriptions > summary {font-weight:700;font-size:15px}

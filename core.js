@@ -1,7 +1,7 @@
 /* No private data, dependencies, network calls or analytics. All money is integer cents. */
 (function(g){'use strict';
 const CATS=['장보기','반려견','교통비','외식','의료비','주유비','쇼핑','기타'];
-const FIX=['렌트','수도세','전기세','주거비 기타','GPT','Claude','통신비','기타 고정비','테슬라 할부','FSD','충전 및 유지비','등록비'];
+const FIX=['렌트','수도세','전기세','주거비 기타','구독료','통신비','기타 고정비','테슬라 할부','FSD','충전 및 유지비','등록비'];
 const TYPES=['expense','fixed','income','bonus','extra','payment','loan','insurance','transfer'];
 const z=n=>String(n).padStart(2,'0');const date=d=>`${d.getFullYear()}-${z(d.getMonth()+1)}-${z(d.getDate())}`;const month=d=>date(d).slice(0,7);const parse=s=>new Date(+s.slice(0,4),+s.slice(5,7)-1,+s.slice(8,10)||1,12);const shift=(m,n)=>{let d=parse(m);d.setMonth(d.getMonth()+n);return month(d)};const days=m=>new Date(+m.slice(0,4),+m.slice(5,7),0).getDate();
 const cents=n=>Math.round(Number(n)*100);const money=n=>n==null?'미확인':new Intl.NumberFormat('en-US',{style:'currency',currency:'USD'}).format(n/100);const sum=a=>a.reduce((s,x)=>s+x,0);
