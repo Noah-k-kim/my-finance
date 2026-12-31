@@ -27,7 +27,7 @@ coin:'M22 12a10 10 0 1 1-20 0 10 10 0 1 1 20 0M15 8h-4a2 2 0 0 0 0 4h2a2 2 0 0 1
 bell:'M4 18h16l-2-4v-4a6 6 0 0 0-12 0v4zM10 21h4M12 3V2',
 };
 function icon(name){return `<svg aria-hidden="true" class="icon" viewBox="0 0 24 24"><path d="${icons[name]}"/></svg>`}
-const kinds={expense:'지출',fixed:'고정비',income:'수입',payment:'카드대금 납부',transfer:'이체 · 현금 이동',saving:'저축',loan:'학자금 상환'};
+const kinds={expense:'지출',fixed:'고정비',income:'수입',payment:'카드대금 납부',transfer:'이체 · 현금 이동',saving:'저축',loan:'학자금 상환',purchase:'상품권 구매'};
 const cats={expense:['장보기','외식','카페','교통','생활용품','쇼핑','반려동물','의료','여가','기타'],fixed:['전기세','수도세','주거비','구독료','통신비','보험료','차량','기타 고정비'],income:['Noah','Hojung','기타수입']};
 function initial(){
  const accounts=[['hp','은행 계좌 1'],['np','은행 계좌 2'],['nc','공동 계좌'],['cc','공동 신용카드'],['na','신용카드 1'],['ha','신용카드 2'],['hz','신용카드 3']].map(([id,name],i)=>({id,name,kind:i<3?'bank':'card',opening:null}));
@@ -80,7 +80,8 @@ function render(){
 function row(t){
  const k=t.type, income=k==='income',spend=['fixed','expense'].includes(k);
  const name=t.memo||t.category||kinds[k],dest=t.to?' → '+accountName(byId(t.to)):'';
- const info=[md(t.date),t.memo?t.category||kinds[k]:'',(spend&&t.method==='debit'?'데빗 · ':'')+accountName(byId(t.account))+dest].filter(Boolean).join(' · ');
+ const info=[md(t.date),t.memo?t.category||kinds[k]:'',(spend&&t.method==='debit'?'데빗 · ':'')+accountName(byId(t.account))+dest,
+ k==='purchase'?'액면 '+money(t.face)+' · 할인 +'+money(t.face-t.amount):t.tender>t.amount?'상품권 '+money(t.tender)+' · 거스름돈 +'+money(t.tender-t.amount):''].filter(Boolean).join(' · ');
  const sym=income?'+':spend?'−':'';
  return `<button class="row tx" data-act="entry" data-id="${t.id}">${mark(income?'coin':k==='payment'?'card':spend?'shop':'wallet')}<span class="grow"><strong>${t.date>today()?'<em>예정</em> ':''}${esc(name)}</strong><small>${esc(info)}</small></span><b class="${income?'green':spend?'':'neutral'}">${sym}${money(t.amount)}</b></button>`;
 }
@@ -205,7 +206,7 @@ function forecast(){
 function incomeView(){
  const r=summary(),f=r.forecast;
  if(!r.income&&!r.expected&&plan().minimum==null&&!f.closed)return editPlan();
- const details=line('최소 예상 수입',r.expected)+line('받은 급여',r.income-r.misc)+line('기타수입',r.misc)+
+ const details=line('최소 예상 수입',r.expected)+line('받은 급여',r.income-r.misc)+line('기타수입',r.misc)+(r.discount?line('그중 상품권 할인',r.discount):'')+
  line(f.finalized?'확정 수입':'반영한 수입',r.planned,'strong');
  const hint=f.finalized?'입력한 실제 수입만 반영해요.':plan().minimum!=null?'최소 수입과 받은 급여 중 큰 금액에 기타수입을 더해요. 이달 급여를 다 받았다면 수입을 확정하세요.':'받은 수입에 남은 기본급을 더해요.';
  show('이달 수입',details+note(hint)+btn('newIncome','수입 기록','primary wide')+btn('plan','최소 예상 수입 설정','link wide')+
@@ -252,7 +253,7 @@ function editPlan(){
 }
 
 function historyRows(){
- let a=entries().filter(t=>(filter==='all'||t.type===filter)&&(accFilter===''||[t.account,t.to].includes(accFilter))&&[t.memo,t.category,byId(t.account).name,kinds[t.type]].join(' ').toLowerCase().includes(q.trim().toLowerCase()));
+ let a=entries().filter(t=>(filter==='all'||t.type===filter)&&(accFilter===''||[t.account,t.to].includes(accFilter))&&[t.memo,t.category,byId(t.account).name,byId(t.to)?.name,kinds[t.type]].join(' ').toLowerCase().includes(q.trim().toLowerCase()));
  return a.map(row).join('')||(q||filter!=='all'||accFilter?empty('조건에 맞는 기록이 없어요','clear','필터 초기화'):empty('아직 기록이 없어요'))
 }
 function historyView(){
@@ -265,21 +266,21 @@ function groupTotal(kind,r){
  return a.some(x=>x.opening==null)?null:a.reduce((v,x)=>v+amountOf(x,r),0)
 }
 function accountName(a){return a.name+(a.kind==='card'&&!/card|카드/i.test(a.name)?' (신용)':'')+(a.archived?' · 보관':'')}
-const methodNames={card:'신용카드',debit:'데빗카드',bank:'계좌',cash:'현금'};
-const groups={bank:'은행·데빗',card:'신용카드',cash:'현금'};
+const methodNames={card:'신용카드',debit:'데빗카드',bank:'계좌',cash:'현금',gift:'상품권'};
+const groups={bank:'은행·데빗',card:'신용카드',cash:'현금',gift:'상품권'};
 function methodOf(t){return t.method||byId(t.account).kind}
 const sumOf=list=>list.reduce((v,t)=>v+t.amount,0);
 const posted=()=>entries().filter(t=>t.date<=today());
 let fundTab='bank';
 function funds(r){
  const funds=Object.keys(groups).map(k=>groupTotal(k,r));
- const [bank,cardDebt,cashOnHand]=funds;
- const net=funds.includes(null)?null:bank+cashOnHand-cardDebt;
+ const [bank,cardDebt,cashOnHand,gift]=funds;
+ const net=funds.includes(null)?null:bank+cashOnHand+gift-cardDebt;
  const missing=state.accounts.filter(a=>a.opening==null&&!a.archived).length;
  const date=month<today().slice(0,7)?monthName(month)+' 말':'현재';
  const overview=`<section class="panel wallet-summary">
    <div class="net"><div><span>${date} · 카드대금 차감 후</span><b class="${net<0?'red':''}">${net==null?'잔액 입력 필요':money(net)}</b></div>${btn('openings',missing?'시작 잔액 입력':'시작 잔액','soft')}</div>
-   <div class="balance-parts">${[['은행',bank],[cardDebt<0?'카드 초과 납부':'카드 미납',cardDebt==null?null:Math.abs(cardDebt)],['현금',cashOnHand]].map(([name,val])=>`<div><span>${name}</span><b>${val==null?'—':money(val)}</b></div>`).join('')}</div>
+   <div class="balance-parts">${[['은행',bank],[cardDebt<0?'카드 초과 납부':'카드 미납',cardDebt==null?null:Math.abs(cardDebt)],['현금',cashOnHand],['상품권',gift]].map(([name,val])=>`<div><span>${name}</span><b>${val==null?'—':money(val)}</b></div>`).join('')}</div>
   </section>`;
  const k=fundTab;
  const list=state.accounts.filter(a=>a.kind===k&&!a.archived);
@@ -289,13 +290,13 @@ function funds(r){
    const debit=sumOf(activity.filter(t=>t.account===a.id&&t.method==='debit'));
    const credit=n!=null&&k==='card'&&n<0;
    const meta=k==='bank'&&['Checking','Savings'].includes(a.sub)?a.sub+' · ':'';
-   const sub=k==='bank'?meta+'데빗 지출 '+money(debit):k==='cash'?'보유 현금':(a.due?'매월 '+a.due+'일 · ':'')+(credit?'초과 납부':'미납금');
-   return `<button class="row account-row" data-act="accountInfo" data-id="${a.id}">${mark(k==='cash'?'coin':k)}<span class="grow"><strong>${esc(a.name)}</strong><small>${sub}</small></span><b class="${n==null?'green':credit?'green':''}">${n==null?'잔액 입력':money(credit?-n:n)}</b></button>`
+   const sub=k==='bank'?meta+'데빗 지출 '+money(debit):k==='gift'?'사용 가능 잔액':k==='cash'?'보유 현금':(a.due?'매월 '+a.due+'일 · ':'')+(credit?'초과 납부':'미납금');
+   return `<button class="row account-row" data-act="accountInfo" data-id="${a.id}">${mark(k==='gift'?'wallet':k==='cash'?'coin':k)}<span class="grow"><strong>${esc(a.name)}</strong><small>${sub}</small></span><b class="${n==null?'green':credit?'green':''}">${n==null?'잔액 입력':money(credit?-n:n)}</b></button>`
  }).join('');
  const tabs=Object.entries(groups).map(([id,title])=>`<button data-act="fundSelect" data-id="${id}" aria-pressed="${id===k}">${title}</button>`).join('');
  const archived=state.accounts.filter(a=>a.archived&&a.kind===k).map(a=>btn('accountInfo',esc(a.name)+' · 보관 중','menu',a.id)).join('');
  return overview+`<div class="quick">${btn('newPayment','카드대금 납부','primary')+btn('move','이체 · 현금 이동','soft')}</div>
-  <section class="panel holdings"><div class="seg">${tabs}</div>${rows||'<p class="nothing">등록된 항목이 없어요.</p>'}${archived}${btn('account',icon('plus')+(k==='bank'?'은행 계좌':groups[k])+' 추가','link wide','new:'+k)}</section>`
+  <section class="panel holdings"><div class="seg">${tabs}</div>${k==='gift'?btn('purchase','상품권 구매','primary wide')+note('이미 보유한 상품권은 아래에서 시작 잔액으로 추가하세요.'):''}${rows||'<p class="nothing">등록된 항목이 없어요.</p>'}${archived}${btn('account',icon('plus')+(k==='bank'?'은행 계좌':groups[k])+' 추가','link wide','new:'+k)}</section>`
 }
 function accountInfo(id){
  const a=byId(id),r=summary(),n=amountOf(a,r);
@@ -305,9 +306,11 @@ function accountInfo(id){
  const credit=a.kind==='card',debit=a.kind==='bank';
  const spend=postedItems.filter(t=>['fixed','expense'].includes(t.type));
  let data=line(credit?(n<0?'초과 납부':'카드 미납금'):'잔액',credit&&n!=null?Math.abs(n):n,'strong');
+ if(a.kind==='gift')data+=line('이달 구매 액면가',postedItems.reduce((n,t)=>n+(t.face||0),0))+line('이달 사용한 상품권',spend.reduce((n,t)=>n+t.tender,0))+(!a.archived?btn('purchase','상품권 구매','primary wide',id):'');
+ if(credit||debit)spend.push(...postedItems.filter(t=>t.type==='purchase'));
  if(credit)data+=line('이달 카드 사용',sumOf(spend))+line('이달 대금 납부',sumOf(postedItems.filter(t=>t.type==='payment')))+(a.limit?line('남은 한도',a.limit-n):'');
  if(debit)data+=line('이달 데빗 지출',sumOf(spend.filter(t=>t.method==='debit')))+line('이달 계좌 직접 지출',sumOf(spend.filter(t=>!t.method||t.method==='bank')));
- if(a.kind==='cash')data+=line('이달 현금 지출',sumOf(spend));
+ if(a.kind==='cash')data+=line('이달 현금 지출',sumOf(spend.filter(t=>t.account===id)))+line('상품권 거스름돈',postedItems.reduce((n,t)=>n+(t.to===id&&t.tender?t.tender-t.amount:0),0));
  show(esc(a.name),data+(credit&&!a.archived?btn('newPayment','이 카드 대금 납부','primary wide',id):'')+
  btn('account','정보 · 시작 잔액 수정','link wide',id)+`<h3>${monthName(month)} 내역</h3>`+(items.map(row).join('')||'<p class="nothing">기록이 없어요.</p>'))
 }
@@ -321,7 +324,7 @@ function report(r){
  const channels=Object.entries(methodNames).map(([id,name])=>line(name,sumOf(tx.filter(t=>['expense','fixed'].includes(t.type)&&methodOf(t)===id)))).join('');
  return card('실제 수입과 지출',line('받은 수입',r.income)+line('고정비',-r.fixed)+line('생활비',-r.variable)+line('저축',-r.saving)+line('학자금 상환',-r.loan)+line('정산 잔액',remaining,'strong'+(remaining<0?' red':'')),btn('weeks','주차별 생활비'))+
  `<section class="panel reports">
- <details><summary>수입 내역${icon('next')}</summary>${line('Noah',payTotal('Noah'))+line('Hojung',payTotal('Hojung'))+line('기타수입',r.misc)+(r.extra?line('급여 중 추가 수입',r.extra):'')}</details>
+ <details><summary>수입 내역${icon('next')}</summary>${line('Noah',payTotal('Noah'))+line('Hojung',payTotal('Hojung'))+line('기타수입',r.misc)+(r.discount?line('그중 상품권 할인',r.discount):'')+(r.extra?line('급여 중 추가 수입',r.extra):'')}</details>
  <details><summary>카테고리별 지출${icon('next')}</summary>${costs||'<p class="nothing">지출 내역이 없어요.</p>'}</details>
  <details><summary>결제 수단별 지출${icon('next')}</summary>${channels}${line('별도 카드대금 납부',r.paid,'strong')}${note('카드대금 납부와 계좌 이체는 지출 합계에서 제외해요.')}</details>
  </section>`
@@ -348,7 +351,7 @@ function show(title,body,submit,fn,extra=''){
 }
 function showError(e){if(sheet.open&&$('err')){$('err').textContent=e.message;$('err').scrollIntoView({block:'nearest'})}else toast(e.message)}
 function pickAccounts(kind,existing=[]){
- return [['','선택해 주세요'],...state.accounts.filter(a=>(kind==='liquid'?a.kind!=='card':a.kind===kind)&&(!a.archived||existing.includes(a.id))).map(a=>[a.id,accountName(a)])]
+ return [['','선택해 주세요'],...state.accounts.filter(a=>(kind==='liquid'?['bank','cash'].includes(a.kind):a.kind===kind)&&(!a.archived||existing.includes(a.id))).map(a=>[a.id,accountName(a)])]
 }
 function editEntry(id,type='expense',bill,preferredDate,cardId){
  const t=state.tx.find(x=>x.id===id),k=t?.type||type;
@@ -367,7 +370,20 @@ function editEntry(id,type='expense',bill,preferredDate,cardId){
    }
  }
  if(method)x.method=method;
- if(to)x.to=to;
+ if(type==='purchase'){
+   x.face=cents(v.face);
+   if(v.to==='_new'){
+     const name=v.giftName.trim();
+     if(s.accounts.some(a=>a.kind==='gift'&&a.name===name))throw Error('이미 등록한 상품권을 선택해 주세요.');
+     x.to=uid();
+     s.accounts.push({id:x.to,name,kind:'gift',opening:0});
+   }
+ }
+ if(method==='gift'){
+   x.tender=cents(v.tender,true)??x.amount;
+   if(x.tender>x.amount)x.to=v.changeAccount;
+ }
+ if(to&&to!=='_new')x.to=to;
  if(category)x.category=category;
  if(type==='fixed'){
    if(!billId)throw Error('고정비 항목을 선택해 주세요.');
@@ -391,7 +407,14 @@ function editEntry(id,type='expense',bill,preferredDate,cardId){
  const f=$('form').elements;
  const accountsFor=(method,selected)=>{
    const kind=method==='debit'?'bank':method,choices=pickAccounts(kind,existing);
-   const title={bank:'출금 계좌',debit:'데빗카드 연결 계좌',cash:'현금 지갑',card:'신용카드 선택'}[method];
+   const title={bank:'출금 계좌',debit:'데빗카드 연결 계좌',cash:'현금 지갑',card:'신용카드 선택',gift:'상품권 선택'}[method];
+   if(kind==='gift'){
+     if(choices.length===1)return note('기록 유형에서 상품권 구매를 먼저 선택하거나 계좌에서 상품권을 추가하세요.');
+     const wallets=pickAccounts('cash',existing);
+     return select('account',title,choices,choices.length===2?choices[1][0]:selected,'required')+
+       cash('tender','사용한 상품권 액면가 (같으면 생략)',t?.tender)+
+       '<div id="changeWallet">'+select('changeAccount','거스름돈 받을 현금 지갑',wallets,t?.to||(wallets.length===2?wallets[1][0]:''))+'</div>';
+   }
    if(choices.length===1)return note('계좌 메뉴에서 결제 수단을 먼저 추가해 주세요.')+'<input type="hidden" name="account" value="">';
    if(kind==='cash'&&choices.length===2)return '<input type="hidden" name="account" value="'+choices[1][0]+'">';
    return select('account',title,choices,choices.length===2?choices[1][0]:selected,'required');
@@ -440,14 +463,45 @@ function editEntry(id,type='expense',bill,preferredDate,cardId){
  f.amount.oninput=()=>{autoFill=null};
 
 
+ function previewGift(){
+   const buy=f.type.value==='purchase', gift=f.method?.value==='gift';
+   const hint=$('giftPreview');
+   if(!hint)return;
+   hint.textContent='';
+   if(buy){
+     const create=f.to.value==='_new';
+     f.giftName.disabled=!create;
+     f.giftName.parentElement.hidden=!create;
+     f.giftName.parentElement.style.display=create?'':'none';
+   }
+   if(!buy&&!gift)return;
+   if(gift&&!f.tender)return;
+   const read=v=>{try{return cents(v,true)}catch{return null}};
+   const price=read(f.amount.value);
+   const value=buy?read(f.face.value):read(f.tender.value)??price;
+   const diff=value!=null&&price!=null?value-price:0;
+   if(gift){
+     $('changeWallet').style.display=diff>0?'':'none';
+     f.changeAccount.required=diff>0;
+   }
+   if(price&&value!=null)hint.textContent=diff<0?'액면가가 금액보다 작아요.':buy?'할인 혜택 '+money(diff)+' · 기타수입에 반영':'현금 거스름돈 '+money(diff);
+ }
  function parts(){
    const k=f.type.value,spend=k==='expense'||k==='fixed',dest=k==='payment'||k==='transfer';
    let content='';
    if(k==='fixed')content='<label>고정비 항목<select name="billId" required></select></label><p id="billHint" class="bill-hint"></p>';
    if(cats[k])content+=select('category',k==='income'?'수입 구분':'카테고리',cats[k],bill?.category||t?.category);
-   if(spend){
-    const method=t?methodOf(t):state.accounts.some(a=>a.kind==='card'&&!a.archived)?'card':'bank';
-    content+='<fieldset><legend>결제 수단</legend><div class="methods seg">'+Object.entries(methodNames).map(([key,label])=>`<label><input type="radio" name="method" value="${key}" ${key===method?'checked':''}><span>${label}</span></label>`).join('')+'</div></fieldset><div id="accountChoice">'+accountsFor(method,t?.account)+'</div>';
+   const buy=k==='purchase';
+   f.amount.parentElement.firstChild.textContent=buy?'실제 구매가 (USD)':'금액 (USD)';
+   if(buy){
+     const choices=pickAccounts('gift',existing);
+     content+=select('to','상품권',[...choices,['_new','새 상품권 등록']],t?.to||cardId||(choices.length===1?'_new':''),'required')+
+       input('giftName','상품권 이름','','required maxlength="42" placeholder="예) H마트"')+
+       cash('face','상품권 액면가',t?.face,'required')+note('구매는 자산 이동이에요. 상품권을 쓸 때만 지출로 잡혀요.');
+   }
+   if(spend||buy){
+    const method=t&&!(buy&&methodOf(t)==='gift')?methodOf(t):state.accounts.some(a=>a.kind==='card'&&!a.archived)?'card':'bank';
+    content+='<fieldset><legend>결제 수단</legend><div class="methods seg">'+Object.entries(methodNames).filter(([key])=>!buy||key!=='gift').map(([key,label])=>`<label><input type="radio" name="method" value="${key}" ${key===method?'checked':''}><span>${label}</span></label>`).join('')+'</div></fieldset><div id="accountChoice">'+accountsFor(method,t?.account)+'</div>';
    }else{
     content+=select('account',k==='income'?'입금 계좌 · 현금':'출금 계좌 · 현금',pickAccounts('liquid',existing),t?.account,'required');
    }
@@ -457,21 +511,25 @@ function editEntry(id,type='expense',bill,preferredDate,cardId){
    if(k==='transfer')content+=note('현금 인출은 입금 계좌로 현금을 선택하세요. 이체는 지출에 포함되지 않아요.');
    if(k==='saving')content+=select('to','저축할 곳',[['','가계부 밖의 계좌'],...pickAccounts('bank',existing).slice(1)],t?.to)+note('저축 목표에 반영돼요. 단순한 계좌 이동은 이체로 기록하세요.');
    $('specific').innerHTML=content;
-   if(spend)$('specific').querySelector('.methods').onchange=()=>{
+   if(spend||buy){
+     $('specific').insertAdjacentHTML('beforeend','<p class="bill-hint" aria-live="polite" id="giftPreview"></p>');
+     previewGift();
+   }
+   if(spend||buy)$('specific').querySelector('.methods').onchange=()=>{
     const account=f.account.value;
-    $('accountChoice').innerHTML=accountsFor(f.method.value,account);
+    $('accountChoice').innerHTML=accountsFor(f.method.value,account);previewGift();
    };
    if(f.billId)setupBillSelect();
    else if(autoFill!=null&&f.amount.value===autoFill){f.amount.value='';autoFill=null}
  }
- parts();f.type.onchange=parts;
+ parts();f.type.onchange=parts;$('form').oninput=previewGift;
  if(!t)f.amount.focus({preventScroll:true});
  f.date.onchange=()=>{if(f.type.value==='fixed'&&f.date.value)setupBillSelect(f.billId.value)};
 }
 
 function openings(){
  show('시작 잔액',note('2027년 1월 1일 첫 거래 직전 기준이에요. 잔액이 없으면 0, 모르면 빈칸으로 두세요.')+
- ['bank','card','cash'].map(k=>`<h3>${k==='bank'?'은행 잔액':k==='cash'?'현금':'카드 미납금'}</h3>`+state.accounts.filter(a=>a.kind===k&&!a.archived).map(a=>cash('op_'+a.id,esc(a.name),a.opening)).join('')).join(''),'저장',(v,s)=>{
+ ['bank','card','cash','gift'].map(k=>`<h3>${k==='bank'?'은행 잔액':k==='cash'?'현금':k==='gift'?'상품권':'카드 미납금'}</h3>`+state.accounts.filter(a=>a.kind===k&&!a.archived).map(a=>cash('op_'+a.id,esc(a.name),a.opening)).join('')).join(''),'저장',(v,s)=>{
  for(const a of s.accounts)if(!a.archived)a.opening=cents(v['op_'+a.id],true,true);save(s)
  })
 }
@@ -480,7 +538,7 @@ function accountForm(id){
  const more=isCard?duo(cash('limit','카드 한도',a?.limit),dayField(a?.due)):kind==='bank'?select('sub','계좌 종류',['은행 계좌','Checking','Savings'],a?.sub):'';
  const label=kind==='bank'?'은행 계좌':groups[kind];
  const startLabel=isCard?'시작 미납금':'시작 잔액';
- show(label+(a?' 수정':' 추가'),input('name','이름',a?.name,'required maxlength="42" placeholder="표시할 이름"')+cash('opening',startLabel,a?.opening)+note('2027년 1월 1일 첫 거래 전 금액이에요. 이후에 만든 계좌는 개설 당시 금액을 입력하세요.')+more+(kind==='bank'?note('데빗카드 결제 시 이 계좌를 선택하세요.'):''),'저장',(v,s)=>{
+ show(label+(a?' 수정':' 추가'),input('name','이름',a?.name,'required maxlength="42" placeholder="표시할 이름"')+cash('opening',startLabel,a?.opening??(kind==='gift'?0:null))+note(kind==='gift'?'1월 1일 전에 산 상품권은 남은 금액만 넣으세요. 구매를 별도로 기록할 때는 0으로 시작해요.':'2027년 1월 1일 첫 거래 전 금액이에요. 이후에 만든 계좌는 개설 당시 금액을 입력하세요.')+more+(kind==='bank'?note('데빗카드 결제 시 이 계좌를 선택하세요.'):''),'저장',(v,s)=>{
  const item={id:a?.id||uid(),name:v.name.trim(),kind,opening:cents(v.opening,true,true),archived:a?.archived||false};
  if(isCard){item.limit=cents(v.limit,true)||null;item.due=Number(v.due)||null}else if(kind==='bank')item.sub=v.sub;
  if(s.accounts.some(o=>o.kind===kind&&o.id!==item.id&&o.name===item.name))throw Error('같은 이름이 있어요.');
@@ -691,8 +749,9 @@ function validate(s){
  const acc=new Map();
  for(const a of s.accounts){
    ok(label(a.name),'계좌 이름을 입력해 주세요.');
-   ok((['bank','card'].includes(a.kind)||(s.version===8&&a.kind==='cash'))&&(a.opening===null||Number.isSafeInteger(a.opening)&&Math.abs(a.opening)<1e11)&&optional(a.limit)&&due(a.due));
+   ok((['bank','card'].includes(a.kind)||(s.version===8&&['cash','gift'].includes(a.kind)))&&(a.opening===null||Number.isSafeInteger(a.opening)&&Math.abs(a.opening)<1e11)&&optional(a.limit)&&due(a.due));
    ok(a.sub==null||['은행 계좌','Checking','Savings','현금'].includes(a.sub));
+   if(a.kind==='gift')ok(amt(a.opening),'상품권 시작 잔액을 0 이상으로 입력해 주세요.');
    acc.set(a.id,a.kind);
  }
  for(const [key,p] of Object.entries(s.plans)){
@@ -710,13 +769,32 @@ function validate(s){
    const date=t.date,k=t.type;
    ok(typeof date==='string'&&date.length===10&&validMonth(date.slice(0,7))&&/^\d{4}-\d\d-\d\d$/.test(date)&&!isNaN(Date.parse(date))&&new Date(date).toISOString().slice(0,10)===date,'날짜는 2027년 1월 1일 이후로 선택해 주세요.');
    ok(Object.hasOwn(kinds,k)&&amt(t.amount)&&t.amount>0&&optional(t.base)&&(t.memo==null||typeof t.memo==='string'&&t.memo.length<=80));
-   ok(acc.has(t.account)&&(['expense','fixed'].includes(k)||acc.get(t.account)!=='card'),'계좌를 확인해 주세요.');
-   if(t.method!=null)ok(['expense','fixed'].includes(k)&&acc.get(t.account)===(t.method==='debit'?'bank':t.method),'결제 수단과 계좌를 확인해 주세요.');
+   const source=acc.get(t.account), buy=k==='purchase', gift=source==='gift';
+   ok(source&&(['expense','fixed'].includes(k)||(buy&&!gift)||['bank','cash'].includes(source)),'결제 계좌를 확인해 주세요.');
+   if(buy)ok(amt(t.face)&&t.face>=t.amount&&acc.get(t.to)==='gift','구매가 이상의 액면가와 상품권을 확인해 주세요.');
+   else ok(t.face==null);
+   if(gift)ok(t.method==='gift'&&amt(t.tender)&&t.tender>=t.amount&&(t.tender===t.amount?t.to==null:acc.get(t.to)==='cash'),'사용한 상품권 금액과 현금 지갑을 확인해 주세요.');
+   else ok(t.tender==null);
+   if(t.method!=null)ok(['expense','fixed','purchase'].includes(k)&&acc.get(t.account)===(t.method==='debit'?'bank':t.method),'결제 수단과 계좌를 확인해 주세요.');
    if(t.principal!=null)ok(k==='loan'&&amt(t.principal)&&t.principal<=t.amount,'원금 상환액을 확인해 주세요.');
    if(cats[k])ok(cats[k].includes(t.category));
    if(t.standalone!=null)ok(k==="fixed"&&typeof t.standalone==="boolean"&&t.bill==null);
    if(t.bill!=null){const ref=date.slice(0,7)+':'+t.bill;ok(k==='fixed'&&validId(t.bill)&&!links.has(ref));links.add(ref)}
-   if(k==='payment'||k==='transfer'||(k==='saving'&&t.to!=null))ok(acc.has(t.to)&&t.account!==t.to&&(k==='payment'?acc.get(t.to)==='card':k==='transfer'?acc.get(t.to)!=='card':acc.get(t.to)==='bank'),'받는 계좌를 확인해 주세요.');else ok(t.to==null)
+   if(gift||buy)continue;
+   if(k==='payment'||k==='transfer'||(k==='saving'&&t.to!=null))ok(acc.has(t.to)&&t.account!==t.to&&(k==='payment'?acc.get(t.to)==='card':k==='transfer'?['bank','cash'].includes(acc.get(t.to)):acc.get(t.to)==='bank'),'받는 계좌를 확인해 주세요.');else ok(t.to==null)
+ }
+ // Validate all daily closing balances, including when a purchase is edited or deleted.
+ const wallets=new Map(s.accounts.filter(a=>a.kind==='gift').map(a=>[a.id,a.opening]));
+ if(wallets.size){
+   const changes=s.tx.filter(t=>t.type==='purchase'||wallets.has(t.account)).sort((a,b)=>a.date.localeCompare(b.date)||Number(b.type==='purchase')-Number(a.type==='purchase'));
+   for(const t of changes){
+     if(t.type==='purchase')wallets.set(t.to,wallets.get(t.to)+t.face);
+     else{
+       const left=wallets.get(t.account)-t.tender;
+       ok(left>=0,t.date+' 상품권 잔액이 부족해요. 구매 날짜와 사용액을 확인해 주세요.');
+       wallets.set(t.account,left);
+     }
+   }
  }
 }
 function backup(){
@@ -738,7 +816,7 @@ function confirmChange(title,detail,commit){show(title,note(detail),'확인',(_,
 const actions={
  legacyBackup,askErase,confirmErase:()=>eraseLocalData($('eraseWord').value),
  forecast,incomeView,livingView,fixedView,finalizeIncome,accountInfo,
- newIncome:()=>editEntry('','income'),newFixed:()=>editEntry('','fixed'),
+ purchase:id=>editEntry('','purchase',null,null,id),newIncome:()=>editEntry('','income'),newFixed:()=>editEntry('','fixed'),
  fundSelect:id=>{fundTab=id;render()},
  goal:goalOverview,goalEdit:()=>goalForm(),nextGoal:()=>goalForm(true),goalEntry,removeGoal,
  close:()=>sheet.close(),settings,months:chooseMonth,plan:editPlan,openings,account:accountForm,add:()=>editEntry(),entry:id=>editEntry(id),

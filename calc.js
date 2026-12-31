@@ -71,15 +71,21 @@ const Calc = (() => {
     const balances = Object.fromEntries(s.accounts.map(a => [a.id, 0]));
     const schedule = billSchedule(s,month,day);
     const checks = { Noah: 0, Hojung: 0 };
-    let income = 0, fixed = 0, variable = 0, paid = 0, saving = 0, loan = 0, extra = 0, misc = 0;
+    let discount = 0, income = 0, fixed = 0, variable = 0, paid = 0, saving = 0, loan = 0, extra = 0, misc = 0;
 
     for (const t of s.tx) {
       if (t.date > cutoff) continue;
       const { type, amount, account, category } = t;
       const expense = type === 'fixed' || type === 'expense';
-      const charge = expense && cards.has(account);
+      const charge = (expense || type==="purchase") && cards.has(account);
       balances[account] += (type === 'income' || charge) ? amount : -amount;
       if (type === 'transfer' || (type === 'saving' && t.to)) balances[t.to] += amount;
+      if (type === 'purchase') balances[t.to] += t.face;
+      if (t.tender != null && t.to) {
+        const change = t.tender - amount;
+        balances[account] -= change;
+        balances[t.to] += change;
+      }
       if (type === 'payment') balances[t.to] -= amount;
 
       if (t.date.slice(0, 7) !== month) continue;
@@ -101,6 +107,13 @@ const Calc = (() => {
             misc += amount;
           }
           break;
+        case 'purchase': {
+          const benefit = t.face - amount;
+          discount += benefit;
+          income += benefit;
+          misc += benefit;
+          break;
+        }
         case 'payment': paid += amount; break;
         case 'saving': saving += amount; break;
         case 'loan': loan += amount; break;
@@ -142,7 +155,7 @@ const Calc = (() => {
     const committed = saving + loan + sumFuture('saving','loan');
     const room = planned - fixed - reserved - variable - committed;
     const forecast = {closed,finalized,reserved,unknown,committed,room};
-    return { forecast, schedule, balances, income, expense, fixed, variable, paid, saving, loan,
+    return { discount, forecast, schedule, balances, income, expense, fixed, variable, paid, saving, loan,
       net: income - expense, extra, misc, expected, planned, pending, unpaid, budget, weeks, week };
   }
 

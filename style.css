@@ -281,3 +281,11 @@ details[open] summary .icon{transform:rotate(-90deg)}
 .erase-warning~.foot .soft{flex:1}
 .erase-confirm{background:#b2322d;color:#fff;border-radius:12px;flex:2}
 .erase-confirm:disabled{background:#ede8e7;color:#756966;opacity:1}
+.balance-parts{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));row-gap:15px}
+.holdings .seg button{padding-inline:2px;white-space:nowrap}
+#giftPreview:empty{display:none}
+#giftPreview{color:var(--accent);font-weight:700}
+@media(max-width:430px){
+ .methods:has(input[value="gift"]){display:grid;grid-template-columns:repeat(3,minmax(0,1fr))}
+ .holdings .seg button{font-size:clamp(.72rem,3.55vw,.89rem)}
+}
