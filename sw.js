@@ -1,6 +1,6 @@
-const VERSION='6.0.1';
+const VERSION='8.0.3';
 const CACHE='my-finance-shell-v'+VERSION;
-const ASSETS=['./index.html','./style.css','./core.js','./app.js','./manifest.webmanifest','./icon-192.png','./icon-512.png'].map(path=>path+'?v='+VERSION);
+const ASSETS=['./index.html','./style.css','./calc.js','./app.js','./landscape.svg','./mark.svg','./manifest.webmanifest','./icon-192.png','./icon-512.png'].map(path=>path+'?v='+VERSION);
 self.addEventListener('install',event=>event.waitUntil((async()=>{
   const cache=await caches.open(CACHE);
   await cache.addAll(ASSETS.map(path=>new Request(path,{cache:'reload'})));
