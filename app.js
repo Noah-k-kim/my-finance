@@ -639,52 +639,6 @@ function removeGoal(){
  confirmChange('목표를 삭제할까요?','가계부에 입력한 거래는 그대로 남아요.',s=>{delete s.goal})
 }
 
-// GitHub Pages compatibility. Keep the old database separate from the new ledger.
-const legacyDBName = 'my-finance-local';
-let legacyAvailable = false;
-try {
-  legacyAvailable = !!window.indexedDB;
-  if (legacyAvailable && typeof indexedDB.databases === 'function') {
-    indexedDB.databases().then(list => {
-      legacyAvailable = list.some(db => db.name === legacyDBName);
-    }).catch(() => {});
-  }
-} catch {}
-function legacyMenu() {
-  return legacyAvailable ? btn('legacyBackup', '이전 가계부(v6) 백업', 'menu') : '';
-}
-function readLegacyState() {
-  return new Promise((resolve,reject)=>{
-    const request=indexedDB.open(legacyDBName);
-    // A missing database must stay missing.
-    request.onupgradeneeded=()=>request.transaction.abort();
-    request.onerror=()=>reject(new Error('이 브라우저에서 v6 기록을 찾지 못했어요.'));
-    request.onblocked=()=>reject(new Error('다른 가계부 창을 닫은 뒤 다시 시도하세요.'));
-    request.onsuccess=()=>{
-      const db=request.result;
-      try{
-        if(!db.objectStoreNames.contains('data'))return resolve(null);
-        const tx=db.transaction('data','readonly');
-        const saved=tx.objectStore('data').get('state');
-        tx.oncomplete=()=>resolve(saved.result);
-        tx.onabort=()=>reject(new Error('이전 기록을 읽지 못했어요.'));
-      }catch(err){reject(err)}
-      finally{db.close()}
-    };
-  });
-}
-async function legacyBackup(){
-  try {
-    const old=await readLegacyState();
-    if(!old||!Array.isArray(old.transactions))throw new Error('저장된 v6 내역이 없어요.');
-    const url=URL.createObjectURL(new Blob([JSON.stringify(old,null,2)],{type:'application/json'}));
-    const a=document.createElement('a');
-    a.href=url;
-    a.download='MyFinance-v6-'+today()+'.json';
-    document.body.append(a);a.click();a.remove();
-    setTimeout(()=>URL.revokeObjectURL(url),30000);
-  } catch(error) {showError(error)}
-}
 if ('serviceWorker' in navigator) {
   window.addEventListener('load',()=>{
     navigator.serviceWorker.register('./sw.js',{scope:'./',updateViaCache:'none'})
@@ -693,7 +647,7 @@ if ('serviceWorker' in navigator) {
 }
 
 function settings(){
- show('설정',btn('plan','최소 예상 수입','menu')+btn('bills','매월 고정비','menu')+btn('goal','재정 목표','menu')+btn('openings','시작 잔액','menu')+'<h3>내 데이터</h3>'+btn('backup','JSON 백업 저장','menu')+btn('restore','JSON 백업 복원','menu')+legacyMenu()+btn('askErase','내 데이터 모두 삭제','menu red')+note('이 브라우저에만 저장돼요. 다른 기기에서 이어 쓰려면 백업 파일을 옮겨 주세요.'))
+ show('설정',btn('plan','최소 예상 수입','menu')+btn('bills','매월 고정비','menu')+btn('goal','재정 목표','menu')+btn('openings','시작 잔액','menu')+'<h3>내 데이터</h3>'+btn('backup','JSON 백업 저장','menu')+btn('restore','JSON 백업 복원','menu')+btn('askErase','내 데이터 모두 삭제','menu red')+note('이 브라우저에만 저장돼요. 다른 기기에서 이어 쓰려면 백업 파일을 옮겨 주세요.'))
 }
 function askErase(){
  if(blocked)throw Error('저장한 데이터를 읽을 수 없어 삭제를 중단했어요.');
@@ -704,7 +658,7 @@ function askErase(){
  }
  show('내 데이터 모두 삭제',
   '<div class="erase-warning"><strong>모든 달의 기록을 삭제할까요?</strong><p>거래 '+state.tx.length+'건과 직접 설정한 계좌·카드, 잔액, 수입, 고정비, 재정 목표가 모두 사라져요.</p></div>'+
-  note('현재 가계부만 초기화돼요. v6 기록은 그대로 남아요. 기본 계좌와 전기세·수도세 항목은 다시 표시돼요. 백업 파일이 없으면 복구할 수 없어요.')+
+  note('현재 가계부만 초기화돼요. 기본 계좌와 전기세·수도세 항목은 다시 표시돼요. 백업 파일이 없으면 복구할 수 없어요.')+
   btn('backup','JSON 백업 먼저 저장','soft wide')+
   input('eraseWord','확인을 위해 ‘삭제’를 입력하세요','','id="eraseWord" autocomplete="off" autocorrect="off" spellcheck="false" maxlength="12"')+
   '<div class="foot">'+btn('settings','취소','soft')+'<button type="button" class="erase-confirm" id="eraseButton" data-act="confirmErase" disabled>모두 삭제</button></div>');
@@ -736,7 +690,7 @@ function validate(s){
  const amt=v=>Number.isSafeInteger(v)&&v>=0&&v<1e11;
  const optional=v=>v==null||amt(v),due=v=>v==null||Number.isInteger(v)&&v>=1&&v<=31;
  const checkList=list=>{ok(Array.isArray(list)&&list.length<50000);const ids=new Set();for(const a of list){ok(a&&validId(a.id)&&!ids.has(a.id));ids.add(a.id)}};
- ok(s&&[7,8].includes(s.version)&&s.plans&&Object.hasOwn(s.plans,first),'My Finance v7 또는 v8 백업을 선택해 주세요.');
+ ok(s&&[7,8].includes(s.version)&&s.plans&&Object.hasOwn(s.plans,first),'가계부 데이터 형식을 확인해 주세요.');
  checkList(s.accounts);checkList(s.tx);
  const iso=d=>typeof d==='string'&&/^\d{4}-\d\d-\d\d$/.test(d)&&!isNaN(Date.parse(d))&&new Date(d).toISOString().slice(0,10)===d;
  const validGoal=g=>g&&label(g.name)&&g.name.length<=40&&['loan','saving'].includes(g.type)&&amt(g.target)&&g.target>0;
@@ -805,8 +759,10 @@ $('import').onchange=async e=>{
  const file=e.target.files[0];if(!file)return;e.target.value='';
  try{
  if(file.size>6000000)throw Error('백업 파일이 너무 커요.');
- const s=upgrade(JSON.parse(await file.text()));validate(s);
- show('백업 복원',note('계좌·카드·현금 '+s.accounts.length+'개, 기록 '+s.tx.length+'건으로 현재 가계부를 교체합니다. 기존 v6 앱에는 영향이 없어요.')+btn('backup','현재 기록 먼저 백업','soft wide'),'교체 확인',()=>{save(s,'백업을 복원했어요');go('home')});
+ const s=JSON.parse(await file.text());
+ if(s?.version!==8)throw Error('My Finance v8 JSON 백업 파일을 선택해 주세요.');
+ validate(s);
+ show('백업 복원',note('계좌·카드·현금·상품권 '+s.accounts.length+'개, 기록 '+s.tx.length+'건으로 현재 가계부를 교체합니다.')+btn('backup','현재 기록 먼저 백업','soft wide'),'교체 확인',()=>{save(s,'백업을 복원했어요');go('home')});
  }catch(err){showError(err instanceof SyntaxError?Error('올바른 JSON 파일을 선택해 주세요.'):err)}
 };
 function go(where){
@@ -814,7 +770,7 @@ function go(where){
 }
 function confirmChange(title,detail,commit){show(title,note(detail),'확인',(_,s)=>{commit(s);save(s)})}
 const actions={
- legacyBackup,askErase,confirmErase:()=>eraseLocalData($('eraseWord').value),
+ askErase,confirmErase:()=>eraseLocalData($('eraseWord').value),
  forecast,incomeView,livingView,fixedView,finalizeIncome,accountInfo,
  purchase:id=>editEntry('','purchase',null,null,id),newIncome:()=>editEntry('','income'),newFixed:()=>editEntry('','fixed'),
  fundSelect:id=>{fundTab=id;render()},
