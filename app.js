@@ -187,7 +187,7 @@ function home(r){
    ${empty?'<span class="set-income">최소 수입 입력</span>':'<strong>'+amount+'</strong><small>'+basis+' · 계산 보기</small>'}
   </button>
   <div class="wallet-strip">
-   ${walletLine(r)}
+   ${walletLine(r,empty)}
   </div>
   <div class="numbers">
    ${tile('incomeView','coin',f.finalized?'실제 수입':'최소 예상 수입',empty?'입력하기':money(f.finalized?r.income:r.expected),f.finalized?'입금 기록 기준':'실제 입금 '+money(r.income))}
@@ -268,17 +268,17 @@ function groupTotal(kind,r){
  const a=state.accounts.filter(x=>x.kind===kind);
  return a.some(x=>x.opening==null)?null:a.reduce((v,x)=>v+amountOf(x,r),0)
 }
-function walletTotal(r){
- const cash=groupTotal('cash',r),gift=groupTotal('gift',r);
- return cash==null||gift==null?null:cash+gift;
-}
-function walletLine(r){
- const total=walletTotal(r);
- return btn(total==null?'openings':'walletInfo','<span>현금 '+money(groupTotal('cash',r))+' + 상품권 '+money(groupTotal('gift',r))+'</span><b>'+(total==null?'잔액 입력':'합계 '+money(total))+'</b>','wallet-link');
+function walletLine(r,empty){
+ const gift=groupTotal('gift',r),room=r.forecast.room;
+ const other=empty||room<0?'':'<b>상품권 제외 '+money(Math.max(0,room-gift))+'</b>';
+ return btn('walletInfo','<span>상품권 '+money(gift)+'</span>'+other,'wallet-link');
 }
 function walletInfo(){
- const r=summary();
- show('현금 + 상품권',line('현금',groupTotal('cash',r))+line('상품권',groupTotal('gift',r))+line('합계',walletTotal(r),'strong')+note('은행 계좌를 제외한 현금과 상품권의 잔액이에요. 위의 남은 예산은 수입과 지출로 계산하며, 이 잔액을 따로 더하지 않아요.')+btn('funds','계좌 보기','soft wide'));
+ const r=summary(),room=r.forecast.room,gift=groupTotal('gift',r);
+ const empty=!r.forecast.finalized&&plan().minimum==null&&!r.expected&&!r.income;
+ const details=empty||room<0?'':line('남은 예산',room)+line('예산 중 상품권',Math.min(gift,room))+line('상품권 제외 예산',Math.max(0,room-gift),'strong')+
+ note('남은 예산에서 상품권 잔액을 뺀 금액이에요. 실제 통장이나 지갑 잔액과는 다를 수 있어요.');
+ show('상품권 잔액',line('보유 상품권',gift)+details+btn('giftAccounts','상품권 내역 보기','soft wide'));
 }
 function accountName(a){return a.name+(a.kind==='card'&&!/card|카드/i.test(a.name)?' (신용)':'')+(a.archived?' · 보관':'')}
 const methodNames={card:'신용카드',debit:'데빗카드',bank:'계좌',cash:'현금',gift:'상품권'};
@@ -786,7 +786,7 @@ function go(where){
 function confirmChange(title,detail,commit){show(title,note(detail),'확인',(_,s)=>{commit(s);save(s)})}
 const actions={
  askErase,confirmErase:()=>eraseLocalData($('eraseWord').value),
- walletInfo,forecast,incomeView,livingView,fixedView,finalizeIncome,accountInfo,
+ giftAccounts:()=>{fundTab='gift';go('funds')},walletInfo,forecast,incomeView,livingView,fixedView,finalizeIncome,accountInfo,
  purchase:id=>editEntry('','purchase',null,null,id),newIncome:()=>editEntry('','income'),newFixed:()=>editEntry('','fixed'),
  fundSelect:id=>{fundTab=id;render()},
  goal:goalOverview,goalEdit:()=>goalForm(),nextGoal:()=>goalForm(true),goalEntry,removeGoal,
