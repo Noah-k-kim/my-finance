@@ -289,3 +289,10 @@ details[open] summary .icon{transform:rotate(-90deg)}
  .methods:has(input[value="gift"]){display:grid;grid-template-columns:repeat(3,minmax(0,1fr))}
  .holdings .seg button{font-size:clamp(.72rem,3.55vw,.89rem)}
 }
+.wallet-strip{padding:6px 5%;background:#eff7f3;border-bottom:1px solid var(--edge)}
+.wallet-link{display:flex;width:100%;min-height:34px;justify-content:space-between;align-items:center;gap:8px;padding:4px 0;font-size:.875rem;font-weight:500;color:#365950;text-align:left}
+.wallet-link b{color:#155a49;font-size:.93rem;font-variant-numeric:tabular-nums;text-align:right;overflow-wrap:anywhere}
+.wallet-link{flex-wrap:wrap;min-height:40px;gap:4px 12px;font-variant-numeric:tabular-nums}
+.wallet-link span{overflow-wrap:anywhere;word-break:keep-all}
+.wallet-link b{margin-left:auto}
+.wallet-link:hover b{text-decoration:underline}

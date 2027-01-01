@@ -175,7 +175,7 @@ function home(r){
  const empty=!f.finalized&&p.minimum==null&&!r.expected&&!r.income;
  const amount=money(Math.abs(f.room));
  const period=month===nowMonth()?'이번 달':Number(month.slice(-2))+'월';
- const heading=period+(!empty&&f.room<0?' 부족액':f.closed?' 정산 잔액':' 남은 금액');
+ const heading=period+(!empty&&f.room<0?' 부족액':f.closed?' 정산 잔액':' 남은 예산');
  const basis=f.closed?'실제 수입·지출 기준':'고정비 반영';
  const count=posted().filter(t=>t.type==='expense').length;
  const size=amount.length>13?'tiny':amount.length>10?'compact':'';
@@ -186,6 +186,9 @@ function home(r){
    <span class="lead">${heading} ${empty?'':icon('info')}</span>
    ${empty?'<span class="set-income">최소 수입 입력</span>':'<strong>'+amount+'</strong><small>'+basis+' · 계산 보기</small>'}
   </button>
+  <div class="wallet-strip">
+   ${walletLine(r)}
+  </div>
   <div class="numbers">
    ${tile('incomeView','coin',f.finalized?'실제 수입':'최소 예상 수입',empty?'입력하기':money(f.finalized?r.income:r.expected),f.finalized?'입금 기록 기준':'실제 입금 '+money(r.income))}
    ${tile('fixedView','calendar',f.closed?'고정비':'고정비 합계',money(r.fixed+f.reserved),billSub)}
@@ -196,7 +199,7 @@ function home(r){
 function forecast(){
  const r=summary(),f=r.forecast;
  const details=f.unknown?note('지난달 금액이 없는 변동 고정비 '+f.unknown+'건은 아직 빼지 않았어요.'):'';
- show(f.closed?'이달 정산':(month===nowMonth()?'이번 달':Number(month.slice(-2))+'월')+' 남은 금액',line(f.finalized?'실제 수입':'반영한 수입',r.planned)+
+ show(f.closed?'이달 정산':(month===nowMonth()?'이번 달':Number(month.slice(-2))+'월')+' 남은 예산',line(f.finalized?'실제 수입':'반영한 수입',r.planned)+
  line('고정비 납부',-r.fixed)+(f.reserved?line('남은 고정비',-f.reserved):'')+
  line('사용한 생활비',-r.variable)+
  (f.committed?line('저축·상환'+(f.committed>r.saving+r.loan?' (예정 포함)':''),-f.committed):'')+
@@ -264,6 +267,18 @@ function amountOf(a,r){return a.opening==null?null:a.opening+r.balances[a.id]}
 function groupTotal(kind,r){
  const a=state.accounts.filter(x=>x.kind===kind);
  return a.some(x=>x.opening==null)?null:a.reduce((v,x)=>v+amountOf(x,r),0)
+}
+function walletTotal(r){
+ const cash=groupTotal('cash',r),gift=groupTotal('gift',r);
+ return cash==null||gift==null?null:cash+gift;
+}
+function walletLine(r){
+ const total=walletTotal(r);
+ return btn(total==null?'openings':'walletInfo','<span>현금 '+money(groupTotal('cash',r))+' + 상품권 '+money(groupTotal('gift',r))+'</span><b>'+(total==null?'잔액 입력':'합계 '+money(total))+'</b>','wallet-link');
+}
+function walletInfo(){
+ const r=summary();
+ show('현금 + 상품권',line('현금',groupTotal('cash',r))+line('상품권',groupTotal('gift',r))+line('합계',walletTotal(r),'strong')+note('은행 계좌를 제외한 현금과 상품권의 잔액이에요. 위의 남은 예산은 수입과 지출로 계산하며, 이 잔액을 따로 더하지 않아요.')+btn('funds','계좌 보기','soft wide'));
 }
 function accountName(a){return a.name+(a.kind==='card'&&!/card|카드/i.test(a.name)?' (신용)':'')+(a.archived?' · 보관':'')}
 const methodNames={card:'신용카드',debit:'데빗카드',bank:'계좌',cash:'현금',gift:'상품권'};
@@ -771,7 +786,7 @@ function go(where){
 function confirmChange(title,detail,commit){show(title,note(detail),'확인',(_,s)=>{commit(s);save(s)})}
 const actions={
  askErase,confirmErase:()=>eraseLocalData($('eraseWord').value),
- forecast,incomeView,livingView,fixedView,finalizeIncome,accountInfo,
+ walletInfo,forecast,incomeView,livingView,fixedView,finalizeIncome,accountInfo,
  purchase:id=>editEntry('','purchase',null,null,id),newIncome:()=>editEntry('','income'),newFixed:()=>editEntry('','fixed'),
  fundSelect:id=>{fundTab=id;render()},
  goal:goalOverview,goalEdit:()=>goalForm(),nextGoal:()=>goalForm(true),goalEntry,removeGoal,
